@@ -190,6 +190,19 @@ pekko.persistence.r2dbc.journal.publish-events = off
 
 If you use many queries or Projection instances you should consider adjusting the `pekko.persistence.r2dbc.journal.publish-events-number-of-topics` configuration, see @ref:[Configuration](#configuration).
 
+The topic of an entity type and slice range is created on a node when it is first used there. On a node that writes
+events but runs no `eventsBySlices` query for that slice range, that is when the first event is published. Pekko keeps
+a limited number of the messages that are published to a new topic for a short time after it has started, and delivers
+them to the subscribers on the other nodes that become known during that time, so the first events can also reach the
+queries on other nodes. This is configured with `pekko.actor.typed.pubsub.startup-replay-window` and
+`pekko.actor.typed.pubsub.startup-replay-buffer-size`, see
+@extref:[Distributed Publish Subscribe](pekko:typed/distributed-pub-sub.html).
+
+This is best effort. A subscriber that becomes known after an event was published doesn't receive it via pub-sub if the
+replay window has closed by then, or if the buffer was full or disabled when the event was published. A query can also
+drop an event that it received via pub-sub, see the next section. Such events are not lost, they are emitted by the
+database query.
+
 ### Published events and backtracking
 
 A published event is only emitted if it is not too far ahead of what the backtracking queries have read. It is
