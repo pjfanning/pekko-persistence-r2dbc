@@ -53,11 +53,17 @@ See @ref:[Upgrading from 1.x to 2.0.0](../migration-guides.md#upgrading-from-1-x
 * Change events of Durable State can be written to the event journal, in the same transaction as the state change, with a `ChangeEventHandler` in the `DurableStateBehavior`. See @ref:[Durable state store](../durable-state-store.md) ([PR617](https://github.com/apache/pekko-persistence-r2dbc/pull/617))
 * @ref:[Snapshots as starting points](../query.md#eventsbyslicesstartingfromsnapshots) for the `eventsBySlices` and `eventsByPersistenceId` queries. This is disabled by default and needs changes to the `snapshot` table, see the @ref:[migration guide](../migration-guides.md#eventsBySlicesStartingFromSnapshots) ([PR515](https://github.com/apache/pekko-persistence-r2dbc/pull/515))
 * An optional @ref:[batched journal](../journal.md#batched-journal), which writes concurrent requests of different persistence ids in one transaction. This is experimental ([PR489](https://github.com/apache/pekko-persistence-r2dbc/pull/489), [PR550](https://github.com/apache/pekko-persistence-r2dbc/pull/550), [PR564](https://github.com/apache/pekko-persistence-r2dbc/pull/564))
+* @ref:[Database cleanup tools](../cleanup.md): `EventSourcedCleanup` and `DurableStateCleanup`. Events are deleted in batches ([PR360](https://github.com/apache/pekko-persistence-r2dbc/pull/360))
 * `EventSourcedCleanup` can @ref:[delete events before a timestamp](../cleanup.md) ([PR616](https://github.com/apache/pekko-persistence-r2dbc/pull/616))
+* `currentPersistenceIds` queries for an entity type, in `R2dbcReadJournal` and `R2dbcDurableStateStore` ([PR359](https://github.com/apache/pekko-persistence-r2dbc/pull/359))
+* Publishing of events is enabled and disabled dynamically, depending on the throughput of the events, with the new `publish-events-dynamic` settings. See @ref:[Publish events for lower latency of eventsBySlices](../query.md#publish-events-for-lower-latency-of-eventsbyslices) ([PR353](https://github.com/apache/pekko-persistence-r2dbc/pull/353))
+* New setting `journal.publish-events-number-of-topics`, to group the slices into fewer topics for the published events ([PR382](https://github.com/apache/pekko-persistence-r2dbc/pull/382))
+* Client certificates for SSL connections can be configured with the new `ssl.cert`, `ssl.key` and `ssl.password` settings of the connection factory ([PR354](https://github.com/apache/pekko-persistence-r2dbc/pull/354))
 * New setting `backtracking-progress-when-idle`, so that published events are not dropped by `eventsBySlices` queries after a quiet period. It is off by default, see @ref:[Backtracking progress when idle](../query.md#backtracking-progress-when-idle) ([PR608](https://github.com/apache/pekko-persistence-r2dbc/pull/608))
 
 ### Bug Fixes
 
+* The first event that a node publishes for an entity type and slice range can now reach the `eventsBySlices` queries on other nodes. This is fixed in Pekko 2.1.0, see @ref:[Publish events for lower latency of eventsBySlices](../query.md#publish-events-for-lower-latency-of-eventsbyslices) ([PR585](https://github.com/apache/pekko-persistence-r2dbc/pull/585))
 * Fix backtracking queries that stopped too early when events share a timestamp, which could cause missed events ([PR487](https://github.com/apache/pekko-persistence-r2dbc/pull/487))
 * Release the connection to the pool when the first call on it fails ([PR488](https://github.com/apache/pekko-persistence-r2dbc/pull/488))
 * Serve requests that wait for a connection while the connection pool is warmed up ([PR592](https://github.com/apache/pekko-persistence-r2dbc/pull/592))
@@ -69,18 +75,23 @@ See @ref:[Upgrading from 1.x to 2.0.0](../migration-guides.md#upgrading-from-1-x
 * Fix storing filtered events, and deleting events in batches, when the journal payload column type is JSON or JSONB ([PR597](https://github.com/apache/pekko-persistence-r2dbc/pull/597), [PR598](https://github.com/apache/pekko-persistence-r2dbc/pull/598))
 * Keep serialized filtered events marked as filtered when they are published to running queries ([PR606](https://github.com/apache/pekko-persistence-r2dbc/pull/606))
 * Fix tags that contain control characters with MySQL ([PR551](https://github.com/apache/pekko-persistence-r2dbc/pull/551))
+* Include the tags in the events that are published to running queries ([PR376](https://github.com/apache/pekko-persistence-r2dbc/pull/376))
+* Truncate the timestamps to microseconds, so that a published event has the same timestamp as the event that is read from the database ([PR373](https://github.com/apache/pekko-persistence-r2dbc/pull/373))
 * Return the total update count from batch updates ([PR604](https://github.com/apache/pekko-persistence-r2dbc/pull/604))
 * Don't log every database call when `log-db-calls-exceeding` is off ([PR522](https://github.com/apache/pekko-persistence-r2dbc/pull/522))
+* Parse the settings independently of the default locale of the JVM ([PR425](https://github.com/apache/pekko-persistence-r2dbc/pull/425))
 
 ### Changes
 
 * Store a `SerializedEvent` with its own serializer id and manifest, without serializing it again ([PR552](https://github.com/apache/pekko-persistence-r2dbc/pull/552))
+* Reduce periodic latency spikes of the slice queries ([PR307](https://github.com/apache/pekko-persistence-r2dbc/pull/307))
 
 ### Dependency Upgrades
 
 * r2dbc-pool 1.0.3.RELEASE
 * r2dbc-postgresql 1.1.4.RELEASE
 * r2dbc-mysql 1.4.3
+* Scala 2.13.18
 * Scala 3.3.9
 
 Many of the other changes are also ports of changes in akka-persistence-r2dbc releases up to 1.2.1, which have become available under the Apache License, version 2.0.
